@@ -5,7 +5,7 @@ test.use({ ...devices["Pixel 7"] });
 test("the Filters sheet rises from the bottom and applies a choice as it is made", async ({
   page,
 }) => {
-  await page.goto("/properties");
+  await page.goto("/properties/map");
   await page.getByRole("button", { name: /^Filters/ }).click();
   const sheet = page.getByRole("dialog", { name: "Filters" });
   const atBottom = await sheet.evaluate(

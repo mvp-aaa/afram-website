@@ -81,8 +81,9 @@ export const STATUS_OPTIONS: readonly FilterOption[] = [
 
 export const SORT_OPTIONS: readonly FilterOption[] = [
   { value: ANY, label: "Featured" },
-  { value: "price_asc", label: "Price: low to high" },
-  { value: "price_desc", label: "Price: high to low" },
+  { value: "newest", label: "Newest" },
+  { value: "price_asc", label: "Price: Low to High" },
+  { value: "price_desc", label: "Price: High to Low" },
 ];
 
 export const withStatus = (filters: PropertySearchFilters, value: string) => ({

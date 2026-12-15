@@ -13,7 +13,9 @@ import { SearchField } from "./SearchField";
 interface FilterBarProps extends FilterFieldsProps {
   search: string;
   onSearchChange: (value: string) => void;
-  resultCount: number;
+  /** Left out while listings are paused: the chosen filters still show, but
+   *  nothing that speaks of results. */
+  resultCount?: number;
   onClear: () => void;
   /** The Grid/Map toggle. */
   trailing?: ReactNode;
@@ -46,13 +48,16 @@ export function FilterBar({
 
   const chips = filterChips(filters, location, currency);
   const clear = chips.length > 0 || search.trim() ? onClear : undefined;
-  const resultLabel = `${resultCount} ${resultCount === 1 ? "property" : "properties"}`;
+  const resultLabel =
+    resultCount === undefined
+      ? undefined
+      : `${resultCount} ${resultCount === 1 ? "property" : "properties"}`;
 
   return (
     <div className={cn("flex flex-col", compact ? "gap-3" : "gap-4")}>
       <div
         className={cn(
-          "border-ink-200 relative z-30 flex min-w-0 gap-2 rounded-[20px] border bg-white",
+          "border-ink-100 shadow-card relative z-30 flex min-w-0 gap-2 rounded-[20px] border bg-white",
           compact ? "p-2.5 sm:max-lg:flex-col" : "flex-col p-3 sm:gap-5 sm:p-5",
         )}
       >
@@ -78,7 +83,7 @@ export function FilterBar({
           <SlidersHorizontal className="h-4 w-4" aria-hidden />
           Filters
           {chips.length > 0 && (
-            <span className="bg-brand-600 flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] text-white tabular-nums">
+            <span className="bg-brand-500 flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] text-white tabular-nums">
               {chips.length}
             </span>
           )}

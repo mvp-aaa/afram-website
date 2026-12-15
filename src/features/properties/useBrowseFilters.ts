@@ -15,22 +15,23 @@ import {
  */
 export function useBrowseFilters() {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
+  /* The text, not the object: filters only change when the URL does. */
+  const current = useSearchParams().toString();
 
   const filters = useMemo<PropertySearchFilters>(() => {
-    const parsed = filtersFromSearchParams(searchParams);
+    const parsed = filtersFromSearchParams(new URLSearchParams(current));
     // Nothing on the page shows these, so a link can't filter by them unseen.
     delete parsed.q;
     delete parsed.page;
     delete parsed.bbox;
     return parsed;
-  }, [searchParams]);
+  }, [current]);
 
   /** Replaces this model's params and leaves any others in the URL alone. The
    *  History API, which Next keeps useSearchParams in step with: the filtering
    *  is all in the browser, so there is nothing to ask the server for. */
   const setFilters = (next: PropertySearchFilters) => {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(current);
     for (const name of SEARCH_PARAM_NAMES) params.delete(name);
     for (const [name, value] of filtersToSearchParams(next)) params.set(name, value);
     const query = params.toString();

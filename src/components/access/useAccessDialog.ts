@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { track } from "@/lib/analytics/track";
 import { isAccessLink, roleForUserType } from "@/features/access/links";
 import {
   OPEN_REQUEST_ACCESS,
@@ -85,7 +86,9 @@ export function useAccessDialog() {
   const open = useCallback((requestedRole?: AccessRole) => {
     if (isOpenRef.current) return;
     isOpenRef.current = true;
-    setRole(requestedRole ?? ROLE_FOR_PATH[window.location.pathname] ?? "Member");
+    const role = requestedRole ?? ROLE_FOR_PATH[window.location.pathname] ?? "Member";
+    setRole(role);
+    track("request_access_open", { role });
     setFormKey((key) => key + 1);
     setIsOpen(true);
   }, []);

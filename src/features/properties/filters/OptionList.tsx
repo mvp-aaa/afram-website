@@ -27,7 +27,7 @@ export function OptionList({
             aria-selected={selected}
             onClick={() => onPick(option.value)}
             className={cn(
-              "focus-visible:ring-brand-200 flex min-h-10 w-full items-center justify-between gap-3 rounded-[10px] px-3 text-left text-[14px] transition-colors outline-none focus-visible:ring-4",
+              "focus-visible:shadow-focus flex min-h-10 w-full items-center justify-between gap-3 rounded-[10px] px-3 text-left text-[14px] transition-colors outline-none",
               selected
                 ? "bg-brand-50 text-brand-700 font-semibold"
                 : "text-ink-900 hover:bg-ink-50 font-medium",

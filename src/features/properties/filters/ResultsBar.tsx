@@ -17,8 +17,9 @@ export function ResultsBar({
   onClear,
   trailing,
 }: {
-  /** "12 properties". */
-  resultLabel: string;
+  /** "12 properties". Left out while listings are paused: only the chosen
+   *  filters show. */
+  resultLabel?: string;
   chips: readonly FilterChip[];
   filters: PropertySearchFilters;
   onChange: (next: PropertySearchFilters) => void;
@@ -38,31 +39,33 @@ export function ResultsBar({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <div className="flex items-center gap-3">
-          <p className="text-ink-500 text-[14px]">
-            <span className="text-ink-900 font-semibold tabular-nums">{resultLabel}</span> found
-          </p>
-          {chips.length === 0 && clear}
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="hidden items-center sm:flex">
-            <QuietSelect
-              label="Status"
-              options={STATUS_OPTIONS}
-              value={filters.status ?? ANY}
-              onChange={(value) => onChange(withStatus(filters, value))}
-            />
-            <QuietSelect
-              label="Sort"
-              options={SORT_OPTIONS}
-              value={filters.sort ?? ANY}
-              onChange={(value) => onChange(withSort(filters, value))}
-            />
+      {resultLabel && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <div className="flex items-center gap-3">
+            <p className="text-ink-500 text-[14px]">
+              <span className="text-ink-900 tnum font-semibold">{resultLabel}</span> found
+            </p>
+            {chips.length === 0 && clear}
           </div>
-          {trailing}
+          <div className="flex items-center gap-2">
+            <div className="hidden items-center sm:flex">
+              <QuietSelect
+                label="Status"
+                options={STATUS_OPTIONS}
+                value={filters.status ?? ANY}
+                onChange={(value) => onChange(withStatus(filters, value))}
+              />
+              <QuietSelect
+                label="Sort"
+                options={SORT_OPTIONS}
+                value={filters.sort ?? ANY}
+                onChange={(value) => onChange(withSort(filters, value))}
+              />
+            </div>
+            {trailing}
+          </div>
         </div>
-      </div>
+      )}
 
       {chips.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -72,7 +75,7 @@ export function ResultsBar({
               type="button"
               aria-label={`Remove filter: ${chip.label}`}
               onClick={() => onChange(chip.without)}
-              className="bg-brand-50 text-brand-700 hover:bg-brand-100 focus-visible:ring-brand-200 inline-flex h-8 max-w-full items-center gap-1.5 rounded-full pr-2.5 pl-3 text-[13px] font-semibold transition-colors outline-none focus-visible:ring-4"
+              className="bg-brand-50 text-brand-700 hover:bg-brand-100 focus-visible:shadow-focus inline-flex h-8 max-w-full items-center gap-1.5 rounded-full pr-2.5 pl-3 text-[13px] font-semibold transition-colors outline-none"
             >
               <span className="truncate">{chip.label}</span>
               <X className="h-3.5 w-3.5 shrink-0" aria-hidden />

@@ -12,6 +12,7 @@ import {
 } from "@/features/access/request-access";
 import type { AccessRole } from "@/features/access/roles";
 import { useRequestAccess } from "@/hooks/data";
+import { track } from "@/lib/analytics/track";
 
 import { AccessReceived } from "./AccessReceived";
 import { FormField, fieldClass } from "./FormField";
@@ -46,6 +47,7 @@ export function AccessForm({ role, onRoleChange, onDone }: AccessFormProps) {
     try {
       const { data } = await requestAccess({ variables: { input: request.input } });
       if (!data?.requestAccess.success) return SEND_FAILED;
+      track("request_access_submit", { role: request.role });
       return { status: "received", email: request.email, role: request.role };
     } catch {
       return SEND_FAILED;
@@ -74,23 +76,18 @@ export function AccessForm({ role, onRoleChange, onDone }: AccessFormProps) {
 
   return (
     <>
-      <h2
-        id="access-title"
-        className="text-ink-900 pr-10 text-[1.75rem] leading-[1.15] font-bold tracking-[-0.02em] sm:text-[2.25rem]"
-      >
+      <h2 id="access-title" className="t-h3 text-ink-900 pr-8">
         Request access
       </h2>
-      <p className="text-ink-500 mt-2 text-[15px] leading-relaxed sm:mt-3 sm:text-[16.5px]">
-        Afram is invite-only for now. Tell us who you are and we&apos;ll be in touch.
-      </p>
+      <p className="text-ink-500 mt-2 text-[15px]">Afram is invite-only for now.</p>
 
-      <form action={action} className="mt-7 space-y-5 sm:mt-9 sm:space-y-6" noValidate>
+      <form action={action} className="mt-8 space-y-5" noValidate>
         <RoleOptions value={role} onChange={onRoleChange} />
 
         <FormField label="Full name" error={errorFor("name")}>
           <input {...bind("name")} autoComplete="name" placeholder="Ama Mensah" autoFocus />
         </FormField>
-        <div className="grid gap-5 sm:grid-cols-2 sm:gap-6">
+        <div className="grid gap-5 sm:grid-cols-2">
           <FormField label="Email" error={errorFor("email")}>
             <input
               {...bind("email")}
@@ -120,7 +117,7 @@ export function AccessForm({ role, onRoleChange, onDone }: AccessFormProps) {
         />
 
         {error && !error.field && (
-          <p role="alert" className="text-[13.5px] font-medium text-red-600">
+          <p role="alert" className="text-coral-500 text-[13px] font-medium">
             {error.message}
           </p>
         )}
@@ -128,12 +125,9 @@ export function AccessForm({ role, onRoleChange, onDone }: AccessFormProps) {
         <SubmitButton pending={pending} />
       </form>
 
-      <p className="text-ink-500 mt-6 text-center text-[14px] sm:mt-7 sm:text-[15px]">
-        Already have access?{" "}
-        <a
-          href={siteConfig.signInUrl}
-          className="text-brand-600 font-semibold underline-offset-4 hover:underline"
-        >
+      <p className="text-ink-500 mt-6 text-center text-[14px]">
+        Have access?{" "}
+        <a href={siteConfig.signInUrl} className="text-brand-600 font-semibold hover:underline">
           Sign in
         </a>
       </p>
@@ -146,12 +140,12 @@ function SubmitButton({ pending }: { pending: boolean }) {
     <button
       type="submit"
       disabled={pending}
-      className="bg-brand-500 hover:bg-brand-600 !mt-8 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full text-base font-semibold text-white transition-all active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 sm:h-14"
+      className="btn-primary !mt-7 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold disabled:cursor-wait disabled:opacity-70"
     >
       {pending ? (
         <>
           <Loader2 className="h-4 w-4 animate-spin" />
-          Sending…
+          <span className="sr-only">Sending…</span>
         </>
       ) : (
         <>

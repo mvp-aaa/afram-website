@@ -20,7 +20,15 @@ const onLocationClick = vi.fn();
 const listing = (type: string, currency = "GHS") => ({ type, currency }) as Property;
 
 /** The bar with real state behind it, so a choice shows as it would on the page. */
-function Harness({ start = {}, search = "" }: { start?: PropertySearchFilters; search?: string }) {
+function Harness({
+  start = {},
+  search = "",
+  paused = false,
+}: {
+  start?: PropertySearchFilters;
+  search?: string;
+  paused?: boolean;
+}) {
   const [filters, setFilters] = useState(start);
   return (
     <FilterBar
@@ -35,7 +43,7 @@ function Harness({ start = {}, search = "" }: { start?: PropertySearchFilters; s
       currency="GHS"
       search={search}
       onSearchChange={vi.fn()}
-      resultCount={3}
+      resultCount={paused ? undefined : 3}
       onClear={onClear}
     />
   );
@@ -130,6 +138,23 @@ describe("FilterBar — what is filtering the list", () => {
     render(<Harness search="Roman" />);
     fireEvent.click(button("Clear filters"));
     expect(onClear).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("FilterBar — listings paused", () => {
+  it("shows what is chosen but nothing about results", () => {
+    render(<Harness paused start={{ type: "house" }} />);
+    expect(screen.queryByText(/found$/)).toBeNull();
+    expect(missing(/^Status:/)).toBeNull();
+    expect(missing(/^Sort:/)).toBeNull();
+
+    fireEvent.click(button(/^Filters/));
+    const sheet = within(screen.getByRole("dialog", { name: "Filters" }));
+    expect(sheet.queryByRole("button", { name: /^Sort/ })).toBeNull();
+    expect(sheet.getByRole("button", { name: "Done" })).toBeInTheDocument();
+
+    fireEvent.click(button("Remove filter: House · Any"));
+    expect(onChange).toHaveBeenCalledWith({});
   });
 });
 

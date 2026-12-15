@@ -47,12 +47,12 @@ export function SearchField({
           type="search"
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          placeholder="Search units, projects, etc."
+          placeholder={compact ? "Search properties" : "Search units, projects, etc."}
           aria-label="Search properties"
           enterKeyHint="search"
           className={cn(
             FIELD,
-            "placeholder:text-ink-500 pl-10 focus:bg-white max-sm:text-base",
+            "placeholder:text-ink-400 pl-10 placeholder:font-normal focus:bg-white max-sm:text-base",
             compact ? "h-10" : "h-12",
           )}
         />

@@ -41,7 +41,7 @@ export function QuietSelect({
         aria-expanded={open}
         onClick={() => setOpen((isOpen) => !isOpen)}
         className={cn(
-          "text-ink-500 hover:bg-ink-50 focus-visible:ring-brand-200 flex h-10 items-center gap-1.5 rounded-[10px] px-2.5 text-[13px] whitespace-nowrap transition-colors outline-none focus-visible:ring-4",
+          "text-ink-500 hover:bg-ink-50 focus-visible:shadow-focus flex h-10 items-center gap-1.5 rounded-[10px] px-2.5 text-[13px] whitespace-nowrap transition-colors outline-none",
           open && "bg-ink-50",
         )}
       >

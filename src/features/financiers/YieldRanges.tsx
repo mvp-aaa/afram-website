@@ -1,9 +1,6 @@
-import { Building2, Home } from "lucide-react";
-
+import { Home, Building2 } from "lucide-react";
+import { Section, SectionHeading } from "@/components/ui/Section";
 import { CapitalAtRiskBadge } from "@/components/ui/CapitalAtRiskBadge";
-import { Reveal } from "@/components/ui/Reveal";
-import { Section } from "@/components/ui/Section";
-import { SectionHeading } from "@/components/ui/SectionHeading";
 
 const DEALS = [
   {
@@ -15,69 +12,75 @@ const DEALS = [
   {
     icon: Building2,
     type: "Development lending",
-    body: "Fund construction with vetted developers against the underlying parcel.",
+    body: "Fund construction with vetted vendors against the underlying parcel.",
     tenure: "12–36 months",
   },
 ];
 
+/**
+ * The two kinds of loan, read like a rate sheet: what you fund on the left,
+ * the tenure on the right. The rate is the same answer for both, so it is
+ * said once, in the caveat, rather than repeated on every row.
+ */
 export function YieldRanges() {
   return (
-    <Section id="yield" className="bg-brand-50/50 scroll-mt-24">
-      <SectionHeading
-        title="Your pricing, your terms."
-        intro="Two ways capital is put to work. You and the borrower agree the rate."
-      />
+    <Section id="yield" className="scroll-mt-24">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
+        <div>
+          <SectionHeading
+            title="Your pricing, your terms."
+            intro="Two ways capital is put to work."
+          />
 
-      <div className="gap-card mt-8 grid grid-cols-1 sm:mt-10 md:grid-cols-2 lg:mt-12">
-        {DEALS.map((deal, index) => (
-          <Reveal key={deal.type} delay={index * 0.07}>
-            <div className="border-ink-100 flex h-full flex-col rounded-[1.75rem] border bg-white p-7 shadow-sm">
-              <span className="bg-accent-50 text-accent-600 flex h-11 w-11 items-center justify-center rounded-2xl">
-                <deal.icon className="h-5 w-5" />
-              </span>
-              <h3 className="text-ink-900 mt-5 text-lg font-semibold tracking-[-0.01em]">
-                {deal.type}
-              </h3>
-              <p className="text-ink-500 mt-2 text-[15px] leading-relaxed">{deal.body}</p>
+          {/*
+            A caveat, so it is styled as one: a hairline rule, no box, no fill,
+            no icon, no accent colour — those dress a disclaimer up as a
+            feature. The operative clause leads, on its own line and with an
+            explicit subject, because prominence and grammatical completeness
+            are what get argued about. Never below text-sm: shrinking a caveat
+            is how sites make one technically present and practically
+            invisible.
+          */}
+          <div className="border-ink-900/10 mt-8 border-t pt-5 sm:mt-10 sm:pt-6">
+            <p className="text-ink-700 max-w-[54ch] text-sm leading-relaxed text-pretty">
+              <strong className="text-ink-900 block font-semibold">
+                You and the borrower agree the rate.
+              </strong>
+              Afram does not set or publish lending rates. The final rate and terms are agreed
+              between you and the borrower.
+            </p>
+          </div>
+        </div>
 
-              <dl className="border-ink-100 mt-6 grid grid-cols-2 gap-4 border-t pt-5">
+        {/* The risk line sits with the loans it qualifies */}
+        <div className="bg-brand-50 self-start rounded-[20px] px-6 sm:px-8">
+          <ul className="divide-brand-500/10 divide-y">
+            {DEALS.map((d) => (
+              <li
+                key={d.type}
+                className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-4 py-7 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:py-8"
+              >
+                <span className="text-brand-600 flex h-10 w-10 items-center justify-center rounded-xl bg-white sm:h-11 sm:w-11">
+                  <d.icon aria-hidden className="h-5 w-5" />
+                </span>
                 <div>
-                  <dt className="text-ink-400 text-[11px] tracking-wider uppercase">Rate</dt>
-                  <dd className="text-accent-700 mt-1 text-xl font-semibold">
-                    Agreed with the borrower
-                  </dd>
+                  <h3 className="t-h4 text-deep-950">{d.type}</h3>
+                  <p className="text-ink-500 mt-1 text-[15px] leading-relaxed">{d.body}</p>
                 </div>
-                <div>
-                  <dt className="text-ink-400 text-[11px] tracking-wider uppercase">
-                    Typical tenure
-                  </dt>
-                  <dd className="tnum text-ink-900 mt-1 text-xl font-semibold">{deal.tenure}</dd>
-                </div>
-              </dl>
-            </div>
-          </Reveal>
-        ))}
+                {/* On phones the tenure sits under the description, in line
+                  with the text rather than under the icon */}
+                <dl className="col-start-2 sm:col-start-auto sm:text-right">
+                  <dt className="text-ink-500 text-[14px] leading-5">Typical tenure</dt>
+                  <dd className="tnum t-h3 text-deep-950 mt-1 whitespace-nowrap">{d.tenure}</dd>
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <div className="border-brand-500/10 border-t py-5">
+            <CapitalAtRiskBadge kind="lending" />
+          </div>
+        </div>
       </div>
-
-      {/*
-        A caveat, so it is styled as one: a hairline rule, no box, no fill, no
-        icon, no accent colour — those dress a disclaimer up as a feature. The
-        operative clause leads, on its own line and with an explicit subject,
-        because prominence and grammatical completeness are what get argued
-        about. Never below text-sm: shrinking a caveat is how sites make one
-        technically present and practically invisible.
-      */}
-      <div className="border-ink-900/10 mt-10 border-t pt-5 sm:mt-12 sm:pt-6">
-        <p className="text-ink-700 max-w-[54ch] text-sm leading-relaxed text-pretty">
-          <strong className="text-ink-900 block font-semibold">
-            You and the borrower agree the rate.
-          </strong>
-          Afram does not set or publish lending rates. The final rate and terms are agreed between
-          you and the borrower.
-        </p>
-      </div>
-
-      <CapitalAtRiskBadge kind="lending" className="mt-6" />
     </Section>
   );
 }

@@ -2,16 +2,14 @@ import { devices, expect, test } from "@playwright/test";
 
 /* AFX-LST-057: on phones the Location list was taller than the screen and
    didn't scroll, so the last regions (Volta, Western, Western North…) couldn't
-   be reached. The sheet must fit the screen and its list must scroll. */
+   be reached. The picker must fit the screen and its list must scroll. */
 test.use({ ...devices["Pixel 7"] });
 
 test("every region can be reached and selected from Filters on a phone", async ({ page }) => {
   await page.goto("/properties");
-  await page
-    .getByRole("button", { name: /filters/i })
-    .first()
-    .click();
-  await page.getByRole("button", { name: /^Location/ }).click();
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await sheet.getByRole("button", { name: /^Location/ }).click();
 
   const list = page.locator('[role="listbox"]');
   await expect(list).toBeVisible();

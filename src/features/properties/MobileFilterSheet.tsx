@@ -100,8 +100,9 @@ function ChoiceGrid({
 export interface MobileFilterSheetProps extends Omit<FilterFieldsProps, "compact"> {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** "12 properties". */
-  resultLabel: string;
+  /** "12 properties". Left out while listings are paused, and Status and Sort
+   *  with it: both only act on the results. */
+  resultLabel?: string;
   /** Left out when nothing is filtered. */
   onClear?: () => void;
 }
@@ -182,7 +183,7 @@ export function MobileFilterSheet({
           type="button"
           aria-label="Close"
           onClick={() => dialogRef.current?.close()}
-          className="text-ink-500 hover:bg-ink-50 flex h-8 w-8 items-center justify-center rounded-full border-none bg-transparent"
+          className="text-ink-500 hover:bg-ink-50 flex h-10 w-10 items-center justify-center rounded-full border-none bg-transparent"
         >
           <X className="h-4 w-4" />
         </button>
@@ -215,24 +216,32 @@ export function MobileFilterSheet({
             onPick={(value) => onChange(withPrice(filters, value))}
           />
         </FilterRow>
-        <FilterRow
-          label="Status"
-          value={labelOf(STATUS_OPTIONS, filters.status ?? ANY)}
-          {...row("status")}
-        >
-          <ChoiceGrid
-            options={STATUS_OPTIONS}
-            value={filters.status ?? ANY}
-            onPick={(value) => onChange(withStatus(filters, value))}
-          />
-        </FilterRow>
-        <FilterRow label="Sort" value={labelOf(SORT_OPTIONS, filters.sort ?? ANY)} {...row("sort")}>
-          <ChoiceGrid
-            options={SORT_OPTIONS}
-            value={filters.sort ?? ANY}
-            onPick={(value) => onChange(withSort(filters, value))}
-          />
-        </FilterRow>
+        {resultLabel && (
+          <>
+            <FilterRow
+              label="Status"
+              value={labelOf(STATUS_OPTIONS, filters.status ?? ANY)}
+              {...row("status")}
+            >
+              <ChoiceGrid
+                options={STATUS_OPTIONS}
+                value={filters.status ?? ANY}
+                onPick={(value) => onChange(withStatus(filters, value))}
+              />
+            </FilterRow>
+            <FilterRow
+              label="Sort"
+              value={labelOf(SORT_OPTIONS, filters.sort ?? ANY)}
+              {...row("sort")}
+            >
+              <ChoiceGrid
+                options={SORT_OPTIONS}
+                value={filters.sort ?? ANY}
+                onPick={(value) => onChange(withSort(filters, value))}
+              />
+            </FilterRow>
+          </>
+        )}
       </div>
 
       <div className="border-ink-100 flex shrink-0 items-center justify-between gap-3 border-t px-5 py-4">
@@ -240,7 +249,7 @@ export function MobileFilterSheet({
           <button
             type="button"
             onClick={onClear}
-            className="text-brand-600 text-[14px] font-semibold"
+            className="text-brand-600 min-h-10 text-[14px] font-semibold"
           >
             Clear all
           </button>
@@ -252,7 +261,7 @@ export function MobileFilterSheet({
           onClick={() => dialogRef.current?.close()}
           className={buttonVariants("primary", "md")}
         >
-          Show {resultLabel}
+          {resultLabel ? `Show ${resultLabel}` : "Done"}
         </button>
       </div>
     </dialog>

@@ -6,6 +6,7 @@ import { useRef } from "react";
 import type { ReactNode } from "react";
 
 import { siteConfig } from "@/config/site";
+import { track } from "@/lib/analytics/track";
 
 export function VerifyTitleDialog({
   children,
@@ -18,7 +19,14 @@ export function VerifyTitleDialog({
 
   return (
     <>
-      <button type="button" onClick={() => dialogRef.current?.showModal()} className={className}>
+      <button
+        type="button"
+        onClick={() => {
+          dialogRef.current?.showModal();
+          track("verify_title_open");
+        }}
+        className={className}
+      >
         {children}
       </button>
       <dialog

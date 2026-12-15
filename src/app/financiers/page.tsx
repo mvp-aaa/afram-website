@@ -1,29 +1,22 @@
-import { Hammer, Home } from "lucide-react";
 import type { Metadata } from "next";
 
 import { JsonLd } from "@/components/JsonLd";
-import { PersonaAnswers } from "@/components/persona/PersonaAnswers";
-import { PersonaFaq } from "@/components/persona/PersonaFaq";
-import { PersonaFinalCta } from "@/components/persona/PersonaFinalCta";
-import { PersonaPhotoHero } from "@/components/persona/PersonaPhotoHero";
+import { PersonaHeroPhoto } from "@/components/persona/PersonaHeroPhoto";
 import { PersonaProof } from "@/components/persona/PersonaProof";
 import { PersonaQuickLinks } from "@/components/persona/PersonaQuickLinks";
-import { PersonaSwitcher } from "@/components/persona/PersonaSwitcher";
-import { ProductPreview } from "@/components/persona/ProductPreview";
-import { siteConfig } from "@/config/site";
+import { PersonaShell } from "@/components/persona/PersonaShell";
+import { accessCta, signUpHref } from "@/features/access/cta";
 import { BriefingForm } from "@/features/financiers/BriefingForm";
+import { LenderConcerns } from "@/features/financiers/LenderConcerns";
+import { LendingBands } from "@/features/financiers/LendingBands";
 import { WhereOurJobEnds } from "@/features/financiers/WhereOurJobEnds";
 import { YieldRanges } from "@/features/financiers/YieldRanges";
-import { TwoPaths, type Path } from "@/features/developers/TwoPaths";
 import { getAllProperties } from "@/features/landing/data/properties";
-import { catalogueStats, sampleProperties } from "@/features/personas/catalogue";
-import { ORDER, PERSONAS } from "@/features/personas/financier-personas";
+import { catalogueStats } from "@/features/personas/catalogue";
+import { VERIFY_URL } from "@/lib/config";
+import { DEFAULT, ORDER, PERSONAS } from "@/lib/data/financier-personas";
+import { PHOTOS } from "@/lib/data/photos";
 import { buildFaqJsonLd, buildMetadata } from "@/lib/seo";
-import { accessCta, signUpHref } from "@/features/access/cta";
-
-/* Reads "Request Access" while the site is invite-only. The href also loses a
-   stray double slash it carried while nothing navigated through it. */
-const FINANCIER_CTA = accessCta({ label: "Get Started", href: signUpHref("financier") });
 
 export const metadata: Metadata = buildMetadata({
   title: "Lend against verified collateral",
@@ -32,102 +25,69 @@ export const metadata: Metadata = buildMetadata({
   path: "/financiers",
 });
 
-/** What you can finance — kept to a line each, like the vendors page. */
-const FINANCE_PATHS: Path[] = [
-  {
-    badge: "Developers",
-    icon: Hammer,
-    title: "Lend to developers to build or finish a phase.",
-    intro: "Verified projects, repaid from unit sales.",
-    points: [],
-    cta: { label: "Request a briefing", href: "#briefing" },
-  },
-  {
-    badge: "Home buyers",
-    icon: Home,
-    title: "Lend to buyers of verified homes.",
-    intro: "Often the same asset you funded during construction.",
-    points: [],
-    cta: { label: "Request a briefing", href: "#briefing" },
-  },
-];
+/** Reads "Request Access" while the site is invite-only. */
+const GET_STARTED = accessCta({ label: "Get Started", href: signUpHref("financier") });
 
 const LINKS = [
   { label: "Pricing and tenure", href: "#yield" },
-  // No dedicated key-risks page on this site yet — same destination as the
-  // "Key risks" link on every capital-at-risk note.
-  { label: "Key risks", href: "/privacy-policy" },
-  { label: "Verify a title", href: siteConfig.registryUrl, external: true, on: "Afram Verify" },
+  { label: "Key risks", href: "/legal/key-risks" },
+  { label: "Verify a title", href: VERIFY_URL, external: true, on: "Afram Verify" },
   { label: "Request a briefing", href: "#briefing" },
 ];
 
 export default async function FinanciersPage() {
-  const ordered = ORDER.map((id) => PERSONAS[id]);
-  const faqGroups = ordered.map((persona) => ({ label: persona.tab, faqs: persona.faqs }));
-  const allFaqs = ordered.flatMap((persona) =>
-    persona.faqs.map((faq) => ({ question: faq.q, answer: faq.a })),
-  );
-
-  const properties = await getAllProperties();
-  const stats = catalogueStats(properties);
-  const proofProperties = sampleProperties(properties);
-
-  // The page's standing terms. Rates are agreed with the borrower, so no yield stat.
-  const PROOF_STATS = [
+  const catalogue = catalogueStats(await getAllProperties());
+  /** The page's standing terms. Rates are agreed with the borrower, so no yield stat. */
+  const stats = [
     { value: "Secured", label: "Security pack prepared for every loan" },
-    { value: "≤5 days", label: "From agreed mandate and completed KYC to live deals" },
-    { value: `${stats.listings}`, label: "Title-verified assets on platform" },
+    { value: "≤5 business days", label: "From agreed mandate and completed KYC to live deals" },
+    { value: `${catalogue.listings}`, label: "Title-verified assets on platform" },
   ];
+  const faqs = ORDER.flatMap((id) =>
+    PERSONAS[id].faqs.map((faq) => ({ question: faq.q, answer: faq.a })),
+  );
 
   return (
     <>
-      <JsonLd data={buildFaqJsonLd(allFaqs)} />
-      <PersonaPhotoHero
-        image="/for-financiers-hero.webp"
-        imageAlt="Two financiers shaking hands on a rooftop"
-        headline={["Deploy capital into verified Ghanaian real estate."]}
-        subhead="Every loan is secured against title-verified Ghanaian real estate, with full KYC and terms you control."
-        ctaLabel={FINANCIER_CTA.label}
-        ctaHref={FINANCIER_CTA.href}
-        overlay
-      />
-
-      {/* Each audience's question cards render further down, in
-          <PersonaAnswers>, rather than inside the switcher panel. */}
-      <PersonaSwitcher personas={ordered} blocksInPanel={false} />
-
-      <TwoPaths
-        tone="mint"
-        title="Finance the build, or finance the buyer."
-        paths={FINANCE_PATHS}
-      />
-      <PersonaProof
-        title="Assets already verified on Afram."
-        intro="Every asset is reconciled against Lands Commission records before it can receive a financing request. Look at the book yourself."
-        stats={PROOF_STATS}
-        properties={proofProperties}
-        ctaLabel="Browse the catalogue"
-        ctaHref="/properties"
-      />
-      <YieldRanges />
-      <WhereOurJobEnds />
-      <BriefingForm />
-      <ProductPreview
-        title="Your book, your rules, one dashboard."
-        intro="Positions, collateral records and documentation in one place."
-      />
-
-      <PersonaAnswers personas={ordered} title="Before you lend." />
-      <PersonaFaq title="Questions financiers ask." groups={faqGroups} riskKind="lending" />
-
-      <PersonaFinalCta
-        title="Put capital to work."
-        subtitle="Verified collateral, your own rules, and a clear enforcement path."
-        primary={{ label: "Request a briefing", href: "#briefing" }}
-        secondary={{ label: "How it works", href: "/how-it-works" }}
-      />
-
-      <PersonaQuickLinks links={LINKS} />
+      <JsonLd data={buildFaqJsonLd(faqs)} />
+      <PersonaShell
+        personas={PERSONAS}
+        order={ORDER}
+        defaultId={DEFAULT}
+        accent="teal"
+        layout="none"
+        compact
+        heroSlot={
+          <PersonaHeroPhoto
+            photo={PHOTOS.heroFinancierPhoto}
+            photoAlt="Two financiers shaking hands on a rooftop"
+            headline="Deploy capital into verified Ghanaian real estate."
+            subhead="Every loan is secured against title-verified Ghanaian real estate, with full KYC and terms you control."
+            ctaLabel={GET_STARTED.label}
+            ctaHref={GET_STARTED.href}
+            overlay
+          />
+        }
+        faqTitleSuffix="financiers ask."
+        riskKind="lending"
+        closingSlot={<BriefingForm />}
+        footerSlot={<PersonaQuickLinks links={LINKS} />}
+      >
+        {/* The same shape as /vendors: what you can finance, one band per
+            kind of loan (1, 2), on what terms (3), who does what (4), how it
+            fits the way you lend (5), proof: the verified book (6), then the
+            questions left (FAQ) and the briefing. */}
+        <LendingBands />
+        <YieldRanges />
+        <WhereOurJobEnds />
+        <LenderConcerns />
+        <PersonaProof
+          title="Assets already verified on Afram."
+          stats={stats}
+          ctaLabel="Browse the catalogue"
+          ctaHref="/properties"
+        />
+      </PersonaShell>
     </>
   );
 }

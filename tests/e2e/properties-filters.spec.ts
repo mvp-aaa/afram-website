@@ -2,9 +2,7 @@ import { expect, test } from "@playwright/test";
 
 /* Marketing's browse filters: Location, Property type, Bedrooms and Price.
    Bedrooms comes up for Apartment and House only. */
-test("bedrooms comes up for homes only, and the choice follows you to the map", async ({
-  page,
-}) => {
+test("bedrooms comes up for homes only, and the choice is kept in the URL", async ({ page }) => {
   await page.goto("/properties");
   const bedrooms = page.getByRole("button", { name: /^Bedrooms:/ });
   const category = page.getByRole("group", { name: "Category" });
@@ -21,11 +19,15 @@ test("bedrooms comes up for homes only, and the choice follows you to the map", 
 
   await bedrooms.click();
   await page.getByRole("button", { name: "4+" }).click();
-  await expect(page).toHaveURL(/type=house&subtype=villa&bedrooms=4/);
+  await expect(page).toHaveURL(/\/properties\?type=house&subtype=villa&bedrooms=4$/);
+});
 
-  await page.getByRole("link", { name: "Map" }).click();
-  await expect(page).toHaveURL(/\/properties\/map\?type=house&subtype=villa&bedrooms=4/);
-  await page.getByRole("button", { name: "Remove filter: House · Villa" }).click();
-  await expect(bedrooms).toHaveCount(0);
+test("a filtered link opens filtered, and each chip takes its filter off", async ({ page }) => {
+  await page.goto("/properties/map?type=house&bedrooms=3");
+  await expect(page.getByRole("button", { name: "Property type: Any house" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove filter: 3 bedrooms" }).click();
+  await expect(page).toHaveURL(/\/properties\/map\?type=house$/);
+  await page.getByRole("button", { name: "Remove filter: House · Any" }).click();
+  await expect(page.getByRole("button", { name: /^Bedrooms:/ })).toHaveCount(0);
   await expect(page).toHaveURL(/\/properties\/map$/);
 });
