@@ -134,26 +134,39 @@ describe("clientSearchProperties — price range", () => {
 });
 
 describe("clientSearchProperties — bedrooms, type, status, q", () => {
-  it("keeps rows with at least the requested bedroom count", () => {
-    const studio = property({ beds: 0 });
-    const twoBed = property({ beds: 2 });
-    const result = clientSearchProperties(
-      filters({ bedrooms: 2 }),
-      { offset: 0, limit: 10 },
-      { candidateRows: [studio, twoBed] },
-    );
-    expect(result.rows).toEqual([twoBed]);
+  const search = (rows: Property[], wanted: Partial<PropertySearchFilters>) =>
+    clientSearchProperties(filters(wanted), { offset: 0, limit: 10 }, { candidateRows: rows }).rows;
+
+  it("matches a category, and a type in it", () => {
+    const apartment = property({ type: "Apartment" });
+    const villa = property({ type: "Villa" });
+    const house = property({ type: "detached_house" });
+    const rows = [apartment, villa, house];
+    expect(search(rows, { type: "apartment" })).toEqual([apartment]);
+    expect(search(rows, { type: "house" })).toEqual([villa, house]);
+    expect(search(rows, { type: "house", subtype: "villa" })).toEqual([villa]);
   });
 
-  it("matches type exactly, case-insensitively", () => {
-    const apartment = property({ type: "Apartment" });
-    const house = property({ type: "House" });
-    const result = clientSearchProperties(
-      filters({ type: "apartment" }),
-      { offset: 0, limit: 10 },
-      { candidateRows: [apartment, house] },
-    );
-    expect(result.rows).toEqual([apartment]);
+  it("doesn't take a warehouse for a house", () => {
+    const warehouse = property({ type: "Warehouse" });
+    expect(search([warehouse], { type: "house" })).toEqual([]);
+    expect(search([warehouse], { type: "commercial", subtype: "warehouse" })).toEqual([warehouse]);
+  });
+
+  it("matches the bedroom count, with 4 as four and over", () => {
+    const [studio, two, four, six] = [0, 2, 4, 6].map((beds) => property({ beds }));
+    const rows = [studio, two, four, six];
+    const beds = (bedrooms: string) => search(rows, { type: "apartment", bedrooms });
+    expect(beds("studio")).toEqual([studio]);
+    expect(beds("2")).toEqual([two]);
+    expect(beds("3")).toEqual([]);
+    expect(beds("4")).toEqual([four, six]);
+  });
+
+  it("doesn't call a listing with no bedroom count a studio", () => {
+    const unknown = property({ beds: 0, bedsUnknown: true });
+    expect(search([unknown], { type: "apartment", bedrooms: "studio" })).toEqual([]);
+    expect(search([unknown], { type: "apartment" })).toEqual([unknown]);
   });
 
   it("matches status via availability", () => {
@@ -197,7 +210,23 @@ describe("clientSearchProperties — sort", () => {
   const mid = property({ price: 500_000 });
   const expensive = property({ price: 900_000 });
 
-  it("newest (or no sort) preserves input order", () => {
+  const ordered = (rows: Property[], sort?: PropertySearchFilters["sort"]) =>
+    clientSearchProperties(filters({ sort }), { offset: 0, limit: 10 }, { candidateRows: rows })
+      .rows;
+
+  it("puts featured listings first by default, and otherwise keeps the order", () => {
+    const featured = property({ price: 200_000, isFeatured: true });
+    expect(ordered([expensive, cheap, featured, mid])).toEqual([featured, expensive, cheap, mid]);
+    expect(ordered([expensive, cheap, featured], "newest")).toEqual([expensive, cheap, featured]);
+  });
+
+  it("puts a listing with no price last, whichever way prices run", () => {
+    const unpriced = property({ price: 0 });
+    expect(ordered([unpriced, mid, cheap], "price_asc")).toEqual([cheap, mid, unpriced]);
+    expect(ordered([unpriced, cheap, mid], "price_desc")).toEqual([mid, cheap, unpriced]);
+  });
+
+  it("no sort preserves input order when nothing is featured", () => {
     const result = clientSearchProperties(
       filters({}),
       { offset: 0, limit: 10 },
@@ -287,7 +316,7 @@ describe("clientSearchProperties — facets combine, not override", () => {
       beds: 1,
     });
     const result = clientSearchProperties(
-      filters({ region: "greater-accra", type: "apartment", priceMax: 500_000, bedrooms: 2 }),
+      filters({ region: "greater-accra", type: "apartment", priceMax: 500_000, bedrooms: "2" }),
       { offset: 0, limit: 10 },
       { candidateRows: [match, wrongBedrooms] },
     );

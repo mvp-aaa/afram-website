@@ -2,127 +2,42 @@
 
 import {
   Building2,
-  ChevronDown,
   ChevronUp,
-  Home,
   LayoutGrid,
   Loader2,
   Map as MapIcon,
-  MapPin,
-  Search,
   SlidersHorizontal,
-  Tag,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { buttonVariants } from "@/components/ui/button-variants";
+import { FilterBar } from "@/features/properties/filters/FilterBar";
 import {
-  FilterDropdown,
-  filterTriggerClass,
-  type FilterOption,
-} from "@/features/properties/FilterDropdown";
+  categoryOptions,
+  listingCurrency,
+  withoutLocation,
+} from "@/features/properties/filters/options";
 import { LocationPicker, type LocationPickerSelection } from "@/features/properties/LocationPicker";
-import { MobileFilterSheet } from "@/features/properties/MobileFilterSheet";
 import { PropertyMap } from "@/features/properties/map/PropertyMap";
 import { PropertyListPanel } from "@/features/properties/map/PropertyListPanel";
 import { deriveMapMarkers } from "@/features/properties/map/markers";
+import { useBrowseFilters } from "@/features/properties/useBrowseFilters";
 import type { Property } from "@/features/landing/data/properties";
 import { PropertyCard } from "@/features/landing/PropertyCard";
-import { formatMoney, titleCase } from "@/lib/format";
 import { getBySlug, getPath } from "@/lib/location-taxonomy";
 import { clientSearchProperties } from "@/lib/property-search";
 import { countPropertiesByLocation } from "@/lib/location-match";
 import { cn } from "@/lib/utils";
-import {
-  filtersFromSearchParams,
-  filtersToSearchParams,
-  type PropertySearchFilters,
-} from "@/lib/property-search-filters";
+import type { PropertySearchFilters } from "@/lib/property-search-filters";
 
 type BrowseView = "grid" | "map";
 const GRID_PATH = "/properties";
 const MAP_PATH = "/properties/map";
 
-/**
- * Status/type/price stay local component state, never written to the URL —
- * same scope decision afram-web's BrowseProjects migration made when it
- * adopted this engine: only what already had a taxonomy-backed picker
- * (region/city/area) moves to the URL in this pass. See that repo's
- * BrowseProjects.tsx for the identical split.
- */
-interface Filters {
-  status: string;
-  type: string;
-  price: string;
-}
-
-const DEFAULT_FILTERS: Filters = { status: "all", type: "all", price: "all" };
-
 /** How many cards a scroll into view reveals at a time. */
 const PAGE_SIZE = 12;
-
-/** In the listings' own currency: prices are compared as-is, with no
- *  conversion (clientSearchProperties gets no `convert`), so the labels must
- *  name that currency too — they used to read in dollars over GHS prices
- *  (DEF: AFX-LST-059). */
-const PRICE_BANDS = [
-  { value: "0-100000", min: 0, max: 100_000 },
-  { value: "100000-300000", min: 100_000, max: 300_000 },
-  { value: "300000-600000", min: 300_000, max: 600_000 },
-  { value: "600000-", min: 600_000, max: Infinity },
-];
-
-/** For the labels when there are no listings to take a currency from. */
-const DEFAULT_CURRENCY = "GHS";
-
-/** The currency most listings are priced in. */
-function listingCurrency(properties: Property[]) {
-  const counts = new Map<string, number>();
-  for (const { currency } of properties) {
-    if (currency) counts.set(currency, (counts.get(currency) ?? 0) + 1);
-  }
-  return [...counts].sort(([, a], [, b]) => b - a)[0]?.[0] ?? DEFAULT_CURRENCY;
-}
-
-function priceBandLabel({ min, max }: (typeof PRICE_BANDS)[number], currency: string) {
-  if (min === 0) return `Under ${formatMoney(max, currency)}`;
-  if (max === Infinity) return `Over ${formatMoney(min, currency)}`;
-  return `${formatMoney(min, currency)} – ${formatMoney(max, currency)}`;
-}
-
-/** Fixed to what clientSearchProperties' status filter actually understands
- *  (getPropertyAvailability's available/under_offer split) — not every raw
- *  PropertyStatus value that happens to appear in the data. The dropdown
- *  used to list whatever statuses existed verbatim (Listed, Pending, Sold,
- *  Divided…), but nothing here filtered by "Sold" or "Divided" in a way
- *  that matched the engine's status semantics; this makes the two agree. */
-const STATUS_OPTIONS: FilterOption[] = [
-  { value: "all", label: "All Status" },
-  { value: "available", label: "Available" },
-  { value: "under_offer", label: "Under Offer" },
-];
-
-/** Params the codec owns — cleared before re-applying a patch, so a patch
- *  that omits a field actually removes it rather than leaving a stale
- *  value from a previous selection sitting in the URL. */
-const CODEC_PARAM_KEYS = ["region", "city", "area"];
-
-function uniqueOptions(values: string[], allLabel: string): FilterOption[] {
-  const seen = new Map<string, string>();
-  for (const value of values) {
-    if (!value) continue;
-    const key = value.toLowerCase();
-    if (!seen.has(key)) seen.set(key, titleCase(value));
-  }
-  return [
-    { value: "all", label: allLabel },
-    ...[...seen.entries()]
-      .sort(([, a], [, b]) => a.localeCompare(b))
-      .map(([value, label]) => ({ value, label })),
-  ];
-}
 
 export function PropertiesBrowser({ properties }: { properties: Property[] }) {
   const router = useRouter();
@@ -142,19 +57,11 @@ export function PropertiesBrowser({ properties }: { properties: Property[] }) {
   };
 
   const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [locationPickerOpen, setLocationPickerOpen] = useState(false);
-  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
-
-  /* ─── Location (LocationPicker + URL) ───
-     region/city/area are URL-driven, read through the shared codec — the
-     same taxonomy-backed model afram-web's BrowseProjects.tsx uses. Status/
-     type/price stay in local `filters` state (see the Filters comment
-     above). */
-  const urlFilters = useMemo(() => filtersFromSearchParams(searchParams), [searchParams]);
+  const { filters, setFilters } = useBrowseFilters();
 
   // The most specific level the URL names — area, then city, then region.
-  const selectedLocationSlug = urlFilters.area ?? urlFilters.city ?? urlFilters.region;
+  const selectedLocationSlug = filters.area ?? filters.city ?? filters.region;
   const selectedLocationNode = selectedLocationSlug ? getBySlug(selectedLocationSlug) : null;
   const selectedLocationLabel = selectedLocationNode
     ? "displayName" in selectedLocationNode
@@ -162,23 +69,8 @@ export function PropertiesBrowser({ properties }: { properties: Property[] }) {
       : selectedLocationNode.name
     : null;
 
-  /* Merges a codec-owned patch into the URL without disturbing params the
-     codec doesn't model — filtersToSearchParams on its own builds a
-     URLSearchParams from scratch, which would silently drop anything else
-     a future feature adds to this URL if used directly as the next value. */
-  const applyFilterParams = (patch: PropertySearchFilters) => {
-    const merged = new URLSearchParams(searchParams.toString());
-    for (const key of CODEC_PARAM_KEYS) merged.delete(key);
-    for (const [key, value] of filtersToSearchParams(patch)) merged.set(key, value);
-    const query = merged.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  };
-
   const handleLocationSelect = (selection: LocationPickerSelection) => {
-    const next: PropertySearchFilters = { ...urlFilters };
-    delete next.region;
-    delete next.city;
-    delete next.area;
+    const next = withoutLocation(filters);
 
     if (selection.level === "region") {
       next.region = selection.slug;
@@ -192,48 +84,16 @@ export function PropertiesBrowser({ properties }: { properties: Property[] }) {
       if (region) next.region = region.slug;
       if (city) next.city = city.slug;
     }
-    applyFilterParams(next);
+    setFilters(next);
   };
 
-  const typeOptions = useMemo(
-    () =>
-      uniqueOptions(
-        properties.map((p) => p.type),
-        "All Types",
-      ),
-    [properties],
-  );
-  const priceOptions = useMemo<FilterOption[]>(() => {
-    const currency = listingCurrency(properties);
-    return [
-      { value: "all", label: "Price" },
-      ...PRICE_BANDS.map((band) => ({ value: band.value, label: priceBandLabel(band, currency) })),
-    ];
-  }, [properties]);
+  const categories = useMemo(() => categoryOptions(properties), [properties]);
+  const currency = useMemo(() => listingCurrency(properties), [properties]);
 
-  const searchFilters = useMemo<PropertySearchFilters>(() => {
-    const band =
-      filters.price !== "all" ? PRICE_BANDS.find((b) => b.value === filters.price) : undefined;
-    return {
-      region: urlFilters.region,
-      city: urlFilters.city,
-      area: urlFilters.area,
-      status:
-        filters.status !== "all" ? (filters.status as PropertySearchFilters["status"]) : undefined,
-      type: filters.type !== "all" ? filters.type : undefined,
-      priceMin: band ? band.min : undefined,
-      priceMax: band && band.max !== Infinity ? band.max : undefined,
-      q: search.trim() || undefined,
-    };
-  }, [
-    urlFilters.region,
-    urlFilters.city,
-    urlFilters.area,
-    filters.status,
-    filters.type,
-    filters.price,
-    search,
-  ]);
+  const searchFilters = useMemo<PropertySearchFilters>(
+    () => ({ ...filters, q: search.trim() || undefined }),
+    [filters, search],
+  );
 
   const filteredProperties = useMemo(
     () =>
@@ -251,7 +111,7 @@ export function PropertiesBrowser({ properties }: { properties: Property[] }) {
     () =>
       countPropertiesByLocation(
         clientSearchProperties(
-          { ...searchFilters, region: undefined, city: undefined, area: undefined },
+          withoutLocation(searchFilters),
           { offset: 0, limit: Number.MAX_SAFE_INTEGER },
           { candidateRows: properties },
         ).rows,
@@ -277,17 +137,9 @@ export function PropertiesBrowser({ properties }: { properties: Property[] }) {
   // where the list is a permanently visible sidebar instead.
   const [listExpanded, setListExpanded] = useState(false);
 
-  const hasActiveFilters =
-    filters.status !== "all" ||
-    filters.type !== "all" ||
-    filters.price !== "all" ||
-    Boolean(urlFilters.region || urlFilters.city || urlFilters.area) ||
-    search.trim().length > 0;
-
   const clearFilters = () => {
-    setFilters(DEFAULT_FILTERS);
+    setFilters({ sort: filters.sort });
     setSearch("");
-    applyFilterParams({});
   };
 
   // Infinite scroll: reveal PAGE_SIZE cards at a time, resetting to the first
@@ -345,125 +197,31 @@ export function PropertiesBrowser({ properties }: { properties: Property[] }) {
     </div>
   );
 
-  const searchInput = (className: string) => (
-    <div className={cn("relative", className)}>
-      <Search className="text-ink-400 absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2" />
-      <input
-        type="search"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search properties..."
-        aria-label="Search properties"
-        className="border-ink-200 text-ink-900 placeholder:text-ink-400 focus:border-brand-400 h-10 w-full rounded-full border bg-white pr-3 pl-9 text-[13px] transition-colors outline-none max-sm:text-base"
-      />
-    </div>
-  );
-
-  /* One filter bar for both routes — a single row of pills, all the same
-     height as the search input beside them, so every control sits on one
-     baseline.
-
-     Mobile (<sm): the pills collapse to one "Filters" button — there's no
-     room for four dropdowns plus search on a phone width without wrapping
-     into a mess — which opens MobileFilterSheet, an Apple Settings–style
-     sheet: one row per filter, its options hidden until that row is tapped
-     (progressive disclosure), so a visitor sees one decision at a time
-     instead of every option for every filter competing for the same small
-     screen at once. Search stays on the page, in its own row above, bound
-     to the same state as the desktop box so both return the same results
-     (DEF: AFX-LST-058). */
   const filterBar = (
-    <>
-      {searchInput("mb-2 sm:hidden")}
-      <div className="flex items-center gap-3">
-        <div className="hidden flex-1 flex-wrap items-center gap-2 sm:flex">
-          <FilterDropdown
-            label="Status"
-            icon={<Tag className="h-3.5 w-3.5" />}
-            value={filters.status}
-            options={STATUS_OPTIONS}
-            onChange={(value) => setFilters((f) => ({ ...f, status: value }))}
-          />
-          <button
-            type="button"
-            onClick={() => setLocationPickerOpen(true)}
-            aria-haspopup="dialog"
-            aria-expanded={locationPickerOpen}
-            className={filterTriggerClass}
-          >
-            <MapPin className="text-brand-500 h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{selectedLocationLabel ?? "All Locations"}</span>
-            <ChevronDown className="text-ink-400 h-4 w-4 shrink-0" />
-          </button>
-          <FilterDropdown
-            label="Type"
-            icon={<Home className="h-3.5 w-3.5" />}
-            value={filters.type}
-            options={typeOptions}
-            onChange={(value) => setFilters((f) => ({ ...f, type: value }))}
-          />
-          <FilterDropdown
-            label="Price"
-            value={filters.price}
-            options={priceOptions}
-            onChange={(value) => setFilters((f) => ({ ...f, price: value }))}
-          />
-          {searchInput("max-w-[220px] min-w-[160px] flex-1")}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setMobileFilterOpen(true)}
-          className="border-ink-200 text-ink-900 flex h-10 flex-1 items-center justify-center gap-2 rounded-full border bg-white px-4 text-[14px] font-semibold sm:hidden"
-        >
-          <SlidersHorizontal className="h-4 w-4" />
-          Filters
-          {hasActiveFilters && <span className="bg-brand-600 h-2 w-2 rounded-full" />}
-        </button>
-
-        {viewToggle}
-      </div>
-    </>
+    <FilterBar
+      filters={filters}
+      onChange={setFilters}
+      location={selectedLocationLabel}
+      onLocationClick={() => setLocationPickerOpen(true)}
+      categories={categories}
+      currency={currency}
+      compact={view === "map"}
+      search={search}
+      onSearchChange={setSearch}
+      resultCount={filteredProperties.length}
+      onClear={clearFilters}
+      trailing={viewToggle}
+    />
   );
 
-  const resultSummary = (
-    <p className="text-ink-500 text-[13px]">
-      {filteredProperties.length} propert{filteredProperties.length === 1 ? "y" : "ies"} found
-      {hasActiveFilters && (
-        <button
-          onClick={clearFilters}
-          className="text-brand-600 hover:text-brand-700 ml-3 font-semibold"
-        >
-          Clear filters
-        </button>
-      )}
-    </p>
-  );
-
-  const filterDialogs = (
-    <>
-      <LocationPicker
-        open={locationPickerOpen}
-        onOpenChange={setLocationPickerOpen}
-        onSelect={handleLocationSelect}
-        counts={locationCounts}
-        selectedId={selectedLocationNode?.id}
-      />
-      <MobileFilterSheet
-        open={mobileFilterOpen}
-        onOpenChange={setMobileFilterOpen}
-        filters={filters}
-        onFiltersChange={setFilters}
-        statusOptions={STATUS_OPTIONS}
-        typeOptions={typeOptions}
-        priceOptions={priceOptions}
-        locationLabel={selectedLocationLabel ?? "All Locations"}
-        onLocationClick={() => setLocationPickerOpen(true)}
-        resultCount={filteredProperties.length}
-        hasActiveFilters={hasActiveFilters}
-        onClear={clearFilters}
-      />
-    </>
+  const locationPicker = (
+    <LocationPicker
+      open={locationPickerOpen}
+      onOpenChange={setLocationPickerOpen}
+      onSelect={handleLocationSelect}
+      counts={locationCounts}
+      selectedId={selectedLocationNode?.id}
+    />
   );
 
   if (view === "map") {
@@ -472,7 +230,6 @@ export function PropertiesBrowser({ properties }: { properties: Property[] }) {
         {/* No heading here — the map is the point of this route, so the
             chrome around it stays minimal: just the shared filter bar. */}
         {filterBar}
-        <div className="mt-3">{resultSummary}</div>
 
         {/* One PropertyMap, always — it owns a real WebGL context, a
             geolocation request, and a MapLibre worker, so two instances
@@ -486,7 +243,7 @@ export function PropertiesBrowser({ properties }: { properties: Property[] }) {
             by default so the map (the actual reason to be on this route)
             gets the whole screen and the list stays one tap away instead
             of a permanently cramped strip above it. */}
-        <div className="border-ink-100 relative mt-3 h-[calc(100vh-238px)] min-h-[420px] overflow-hidden rounded-[22px] border sm:h-[calc(100vh-190px)] lg:h-[calc(100vh-230px)] lg:min-h-[520px]">
+        <div className="border-ink-100 relative mt-3 h-[calc(100vh-232px)] min-h-[420px] overflow-hidden rounded-[22px] border sm:h-[calc(100vh-280px)] lg:h-[calc(100vh-272px)] lg:min-h-[520px]">
           <div className="absolute inset-0 lg:left-[380px]">
             <PropertyMap
               markers={mapMarkers}
@@ -550,7 +307,7 @@ export function PropertiesBrowser({ properties }: { properties: Property[] }) {
           </div>
         </div>
 
-        {filterDialogs}
+        {locationPicker}
       </>
     );
   }
@@ -568,7 +325,6 @@ export function PropertiesBrowser({ properties }: { properties: Property[] }) {
       </div>
 
       <div className="mt-8">{filterBar}</div>
-      <div className="mt-3">{resultSummary}</div>
 
       {properties.length === 0 ? (
         <div className="py-16 text-center">
@@ -595,7 +351,7 @@ export function PropertiesBrowser({ properties }: { properties: Property[] }) {
         </div>
       ) : (
         <>
-          <div className="gap-x-card mt-10 grid grid-cols-1 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 lg:gap-y-12">
+          <div className="gap-x-card mt-8 grid grid-cols-1 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 lg:gap-y-12">
             {visibleProperties.map((property) => (
               <PropertyCard key={property.slug} property={property} />
             ))}
@@ -610,7 +366,7 @@ export function PropertiesBrowser({ properties }: { properties: Property[] }) {
         </>
       )}
 
-      {filterDialogs}
+      {locationPicker}
     </>
   );
 }

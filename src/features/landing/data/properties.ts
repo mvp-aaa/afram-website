@@ -44,6 +44,8 @@ export interface Property {
   price: number;
   currency: string;
   beds: number;
+  /** The API gave no bedroom count: `beds` is 0 here, but this isn't a studio. */
+  bedsUnknown?: boolean;
   /** Every bathroom, half ones included — the count search engines expect
    *  (numberOfBathroomsTotal). Shown to people through bathsLabel(). */
   baths: number;
@@ -166,6 +168,7 @@ function mapProperty(project: RawProject): Property | undefined {
     price: property.price,
     currency: property.currency || "USD",
     beds: property.bedroom ?? 0,
+    bedsUnknown: property.bedroom == null,
     baths: (property.fullBathroom ?? 0) + (property.halfBathroom ?? 0),
     halfBaths: property.halfBathroom ?? 0,
     sqft: property.squareFeet ?? 0,

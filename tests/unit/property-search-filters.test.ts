@@ -63,16 +63,34 @@ describe("filtersFromSearchParams — price", () => {
   });
 });
 
-describe("filtersFromSearchParams — bedrooms", () => {
-  it("accepts a positive integer", () => {
-    expect(parse("bedrooms=3")).toEqual({ bedrooms: 3 });
+describe("filtersFromSearchParams — property type and bedrooms", () => {
+  it("accepts a category, a type in it and its bedrooms", () => {
+    expect(parse("type=house&subtype=villa&bedrooms=3")).toEqual({
+      type: "house",
+      subtype: "villa",
+      bedrooms: "3",
+    });
+    expect(parse("type=apartment&bedrooms=studio")).toEqual({
+      type: "apartment",
+      bedrooms: "studio",
+    });
   });
 
-  it("drops zero, negative, decimal, or non-numeric bedrooms", () => {
-    expect(parse("bedrooms=0")).toEqual({});
-    expect(parse("bedrooms=-1")).toEqual({});
-    expect(parse("bedrooms=2.5")).toEqual({});
-    expect(parse("bedrooms=studio")).toEqual({});
+  it("drops a category the filter doesn't offer, with everything under it", () => {
+    expect(parse("type=castle&subtype=villa&bedrooms=3")).toEqual({});
+    expect(parse("subtype=villa&bedrooms=3")).toEqual({});
+  });
+
+  it("drops a type from another category, and a count the filter doesn't offer", () => {
+    expect(parse("type=house&subtype=office")).toEqual({ type: "house" });
+    for (const count of ["0", "-1", "2.5", "99", "any"]) {
+      expect(parse(`type=house&bedrooms=${count}`)).toEqual({ type: "house" });
+    }
+  });
+
+  it("drops bedrooms where the category has none", () => {
+    expect(parse("type=commercial&bedrooms=2")).toEqual({ type: "commercial" });
+    expect(parse("type=land&bedrooms=2")).toEqual({ type: "land" });
   });
 });
 
@@ -93,9 +111,9 @@ describe("filtersFromSearchParams — status and sort (fixed enums)", () => {
   });
 });
 
-describe("filtersFromSearchParams — free text (type, q)", () => {
+describe("filtersFromSearchParams — free text (q)", () => {
   it("accepts and trims free text", () => {
-    expect(parse("type=" + encodeURIComponent("  Apartment  "))).toEqual({ type: "Apartment" });
+    expect(parse("q=" + encodeURIComponent("  East Legon  "))).toEqual({ q: "East Legon" });
   });
 
   it("drops empty or whitespace-only text", () => {
@@ -176,7 +194,7 @@ describe("round-trip: filters -> URLSearchParams -> filters", () => {
     { region: "greater-accra" },
     { region: "greater-accra", city: "ablekuma-central" },
     { priceMin: 100000, priceMax: 2000000 },
-    { type: "Apartment", bedrooms: 3 },
+    { type: "apartment", bedrooms: "3" },
     { status: "available", sort: "price_desc" },
     { q: "East Legon" },
     { page: 4 },
@@ -186,8 +204,9 @@ describe("round-trip: filters -> URLSearchParams -> filters", () => {
       city: "ablekuma-central",
       priceMin: 50000,
       priceMax: 900000,
-      type: "House",
-      bedrooms: 2,
+      type: "house",
+      subtype: "townhouse",
+      bedrooms: "2",
       status: "under_offer",
       sort: "newest",
       q: "pool",

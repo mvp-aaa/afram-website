@@ -16,6 +16,7 @@
 import type { Property } from "@/features/landing/data/properties";
 import { getBySlug, normalizeLocationName } from "@/lib/location-taxonomy";
 import { getPropertyLocationTokens, propertyIsInLocation } from "@/lib/location-match";
+import { matchesTypeFilter } from "@/lib/property-category";
 import type { PropertySearchFilters } from "@/lib/property-search-filters";
 
 export { getPropertyLocationTokens };
@@ -88,17 +89,24 @@ function matchesBbox(
   return lat >= bbox.south && lat <= bbox.north && lng >= bbox.west && lng <= bbox.east;
 }
 
+/** Featured listings first, each group still in the server's newest-first order. */
+export function featuredFirst(rows: readonly Property[]): Property[] {
+  return [...rows].sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+}
+
 function sortRows(
   rows: Property[],
   sort: PropertySearchFilters["sort"],
   convert: (amount: number, fromCurrency?: string) => number,
 ): Property[] {
-  if (!sort || sort === "newest") return rows; // already in server (newest-first) order
-  const priceOf = (property: Property) =>
-    property.price > 0 ? convert(property.price, property.currency) : Infinity;
-  const sorted = [...rows];
-  sorted.sort((a, b) => (sort === "price_asc" ? priceOf(a) - priceOf(b) : priceOf(b) - priceOf(a)));
-  return sorted;
+  if (!sort) return featuredFirst(rows);
+  if (sort === "newest") return rows; // already in server (newest-first) order
+  const direction = sort === "price_asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    // A listing with no price goes last, whichever way the rest run.
+    if (a.price <= 0 || b.price <= 0) return Number(a.price <= 0) - Number(b.price <= 0);
+    return direction * (convert(a.price, a.currency) - convert(b.price, b.currency));
+  });
 }
 
 /**
@@ -119,18 +127,13 @@ export function clientSearchProperties(
       if (slug && !matchesLocationSlug(property, slug)) return false;
     }
 
-    if (filters.type) {
-      const wanted = normalizeLocationName(filters.type);
-      if (normalizeLocationName(property.type) !== wanted) return false;
-    }
+    if (!matchesTypeFilter(property, filters)) return false;
 
     if (filters.status) {
       const { available, underOffer } = getPropertyAvailability(property);
       if (filters.status === "available" && !available) return false;
       if (filters.status === "under_offer" && !underOffer) return false;
     }
-
-    if (filters.bedrooms !== undefined && property.beds < filters.bedrooms) return false;
 
     if (filters.priceMin !== undefined || filters.priceMax !== undefined) {
       if (property.price <= 0) return false; // can't prove it's in range with no price at all

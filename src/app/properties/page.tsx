@@ -6,6 +6,7 @@ import { getAllProperties, type Property } from "@/features/landing/data/propert
 import { PropertyCard } from "@/features/landing/PropertyCard";
 import { PropertiesBrowser } from "@/features/properties/PropertiesBrowser";
 import { PropertyBrowseLinks } from "@/features/properties/PropertyCollection";
+import { featuredFirst } from "@/lib/property-search";
 import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
@@ -35,10 +36,13 @@ function PropertiesBrowserFallback({ properties }: { properties: Property[] }) {
           recorded on-chain.
         </p>
       </div>
-      <div className="bg-ink-50 mt-8 h-10 rounded-full" aria-hidden="true" />
-      <div className="mt-3 h-5" aria-hidden="true" />
-      <div className="gap-x-card mt-10 grid grid-cols-1 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 lg:gap-y-12">
-        {properties.map((property) => (
+      <div
+        className="border-ink-200 bg-ink-50 mt-8 h-[126px] rounded-[20px] border sm:h-[184px]"
+        aria-hidden="true"
+      />
+      <div className="mt-4 h-10" aria-hidden="true" />
+      <div className="gap-x-card mt-8 grid grid-cols-1 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 lg:gap-y-12">
+        {featuredFirst(properties).map((property) => (
           <PropertyCard key={property.slug} property={property} />
         ))}
       </div>

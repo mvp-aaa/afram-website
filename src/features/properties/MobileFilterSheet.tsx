@@ -1,98 +1,115 @@
 "use client";
 
-import { ChevronDown, ChevronRight, MapPin, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { FilterOption } from "@/features/properties/FilterDropdown";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { BedroomsPanel } from "@/features/properties/filters/BedroomsPanel";
+import { ANY_LOCATION, type FilterFieldsProps } from "@/features/properties/filters/FilterFields";
+import {
+  priceLabel,
+  priceOptions,
+  priceValue,
+  SORT_OPTIONS,
+  STATUS_OPTIONS,
+  withPrice,
+  withSort,
+  withStatus,
+} from "@/features/properties/filters/options";
+import { PropertyTypePanel } from "@/features/properties/filters/PropertyTypePanel";
+import { choiceClass } from "@/features/properties/filters/styles";
+import {
+  ANY,
+  bedroomsLabel,
+  hasBedrooms,
+  typeFieldLabel,
+  type FilterOption,
+} from "@/lib/property-category";
 import { cn } from "@/lib/utils";
 
-interface Filters {
-  status: string;
-  type: string;
-  price: string;
-}
-
-/** One expandable row: label + current value collapsed, its options list
- *  revealed beneath it when tapped. Only the caller decides which row (if
- *  any) is open, so opening one can close the others — the progressive-
- *  disclosure point: a visitor sees one clear decision at a time, not four
- *  option lists competing for the same screen the way the desktop bar's
- *  pills can get away with. */
-function FilterAccordionRow({
+/** One row: a filter's name and current value, its choices revealed beneath
+ *  when tapped. Only the caller decides which row (if any) is open, so opening
+ *  one closes the others: a visitor sees one clear decision at a time. */
+function FilterRow({
   label,
   value,
-  options,
+  onPress,
   isOpen,
-  onToggle,
-  onChange,
+  children,
 }: {
   label: string;
   value: string;
-  options: FilterOption[];
-  isOpen: boolean;
-  onToggle: () => void;
-  onChange: (value: string) => void;
+  onPress: () => void;
+  /** Left out for a row that goes somewhere else. */
+  isOpen?: boolean;
+  children?: ReactNode;
 }) {
-  const selected = options.find((option) => option.value === value);
+  const Chevron = isOpen === undefined ? ChevronRight : ChevronDown;
   return (
-    <div className="border-ink-100 border-b">
+    <div className="border-ink-100 border-b last:border-b-0">
       <button
         type="button"
-        onClick={onToggle}
+        onClick={onPress}
         aria-expanded={isOpen}
-        className="flex w-full items-center justify-between py-4 text-left"
+        className="flex min-h-14 w-full items-center justify-between gap-4 py-4 text-left"
       >
-        <span className="text-ink-900 text-[15px] font-medium">{label}</span>
-        <span className="flex items-center gap-1.5">
-          <span className="text-ink-400 text-[14px]">{selected?.label ?? label}</span>
-          <ChevronDown
-            className={cn("text-ink-300 h-4 w-4 transition-transform", isOpen && "rotate-180")}
+        <span className="text-ink-900 shrink-0 text-[15px] font-medium">{label}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="text-ink-500 truncate text-[14px]">{value}</span>
+          <Chevron
+            className={cn(
+              "text-ink-300 h-4 w-4 shrink-0 transition-transform",
+              isOpen && "rotate-180",
+            )}
+            aria-hidden
           />
         </span>
       </button>
-      {isOpen && (
-        <div className="grid grid-cols-2 gap-2 pb-4">
-          {options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => onChange(option.value)}
-              className={cn(
-                "rounded-xl border px-3 py-2.5 text-left text-[13px] font-medium transition-colors",
-                option.value === value
-                  ? "border-brand-500 bg-brand-50 text-brand-700"
-                  : "border-ink-100 text-ink-700",
-              )}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {isOpen && <div className="pb-5">{children}</div>}
     </div>
   );
 }
 
-export interface MobileFilterSheetProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  filters: Filters;
-  onFiltersChange: (next: Filters) => void;
-  statusOptions: FilterOption[];
-  typeOptions: FilterOption[];
-  priceOptions: FilterOption[];
-  locationLabel: string;
-  onLocationClick: () => void;
-  resultCount: number;
-  hasActiveFilters: boolean;
-  onClear: () => void;
+/** A filter's choices as a two-column grid of buttons. */
+function ChoiceGrid({
+  options,
+  value,
+  onPick,
+}: {
+  options: readonly FilterOption[];
+  value: string;
+  onPick: (value: string) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-1.5">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={option.value === value}
+          onClick={() => onPick(option.value)}
+          className={cn(choiceClass(option.value === value), "min-h-11")}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
-type AccordionKey = "status" | "type" | "price" | null;
+export interface MobileFilterSheetProps extends Omit<FilterFieldsProps, "compact"> {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** "12 properties". */
+  resultLabel: string;
+  /** Left out when nothing is filtered. */
+  onClear?: () => void;
+}
+
+type RowName = "type" | "bedrooms" | "price" | "status" | "sort";
 
 /**
- * The mobile equivalent of the desktop pill bar — everything the same
+ * The mobile equivalent of the desktop filter card — everything the same
  * filters do, laid out the way iOS Settings groups options: a sheet you
  * pull up on demand (not chrome permanently competing with the map for
  * screen space), one row per filter showing its current value collapsed,
@@ -113,18 +130,16 @@ export function MobileFilterSheet({
   open,
   onOpenChange,
   filters,
-  onFiltersChange,
-  statusOptions,
-  typeOptions,
-  priceOptions,
-  locationLabel,
+  onChange,
+  location,
   onLocationClick,
-  resultCount,
-  hasActiveFilters,
+  categories,
+  currency,
+  resultLabel,
   onClear,
 }: MobileFilterSheetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [openRow, setOpenRow] = useState<AccordionKey>(null);
+  const [openRow, setOpenRow] = useState<RowName | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -133,7 +148,14 @@ export function MobileFilterSheet({
     else if (!open && dialog.open) dialog.close();
   }, [open]);
 
-  const toggleRow = (key: AccordionKey) => setOpenRow((current) => (current === key ? null : key));
+  const row = (name: RowName) => ({
+    isOpen: openRow === name,
+    onPress: () => setOpenRow((current) => (current === name ? null : name)),
+  });
+
+  const price = priceValue(filters);
+  const labelOf = (options: readonly FilterOption[], value: string) =>
+    options.find((option) => option.value === value)?.label ?? "";
 
   return (
     <dialog
@@ -149,7 +171,7 @@ export function MobileFilterSheet({
       className={cn(
         open ? "flex" : "hidden",
         "m-0 max-h-[85vh] w-full max-w-none flex-col overflow-hidden rounded-t-2xl border-0 bg-white p-0 shadow-xl backdrop:bg-black/50",
-        "fixed inset-x-0 bottom-0",
+        "fixed inset-x-0 top-auto bottom-0",
       )}
     >
       <div className="border-ink-100 flex shrink-0 items-center justify-between border-b px-5 py-4">
@@ -167,52 +189,54 @@ export function MobileFilterSheet({
       </div>
 
       <div className="flex-1 overflow-y-auto px-5">
-        <button
-          type="button"
-          onClick={() => {
+        <FilterRow
+          label="Location"
+          value={location ?? ANY_LOCATION}
+          onPress={() => {
             dialogRef.current?.close();
             onLocationClick();
           }}
-          className="border-ink-100 flex w-full items-center justify-between border-b py-4 text-left"
-        >
-          <span className="flex items-center gap-2">
-            <MapPin className="text-brand-500 h-4 w-4" />
-            <span className="text-ink-900 text-[15px] font-medium">Location</span>
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="text-ink-400 max-w-[140px] truncate text-[14px]">{locationLabel}</span>
-            <ChevronRight className="text-ink-300 h-4 w-4" />
-          </span>
-        </button>
-
-        <FilterAccordionRow
+        />
+        <FilterRow label="Property type" value={typeFieldLabel(filters)} {...row("type")}>
+          <PropertyTypePanel filters={filters} categories={categories} onChange={onChange} />
+        </FilterRow>
+        {hasBedrooms(filters.type) && (
+          <FilterRow label="Bedrooms" value={bedroomsLabel(filters.bedrooms)} {...row("bedrooms")}>
+            <BedroomsPanel
+              value={filters.bedrooms}
+              onPick={(bedrooms) => onChange({ ...filters, bedrooms })}
+            />
+          </FilterRow>
+        )}
+        <FilterRow label="Price" value={priceLabel(price, currency)} {...row("price")}>
+          <ChoiceGrid
+            options={priceOptions(currency)}
+            value={price}
+            onPick={(value) => onChange(withPrice(filters, value))}
+          />
+        </FilterRow>
+        <FilterRow
           label="Status"
-          value={filters.status}
-          options={statusOptions}
-          isOpen={openRow === "status"}
-          onToggle={() => toggleRow("status")}
-          onChange={(value) => onFiltersChange({ ...filters, status: value })}
-        />
-        <FilterAccordionRow
-          label="Type"
-          value={filters.type}
-          options={typeOptions}
-          isOpen={openRow === "type"}
-          onToggle={() => toggleRow("type")}
-          onChange={(value) => onFiltersChange({ ...filters, type: value })}
-        />
-        <FilterAccordionRow
-          label="Price"
-          value={filters.price}
-          options={priceOptions}
-          isOpen={openRow === "price"}
-          onToggle={() => toggleRow("price")}
-          onChange={(value) => onFiltersChange({ ...filters, price: value })}
-        />
+          value={labelOf(STATUS_OPTIONS, filters.status ?? ANY)}
+          {...row("status")}
+        >
+          <ChoiceGrid
+            options={STATUS_OPTIONS}
+            value={filters.status ?? ANY}
+            onPick={(value) => onChange(withStatus(filters, value))}
+          />
+        </FilterRow>
+        <FilterRow label="Sort" value={labelOf(SORT_OPTIONS, filters.sort ?? ANY)} {...row("sort")}>
+          <ChoiceGrid
+            options={SORT_OPTIONS}
+            value={filters.sort ?? ANY}
+            onPick={(value) => onChange(withSort(filters, value))}
+          />
+        </FilterRow>
       </div>
 
       <div className="border-ink-100 flex shrink-0 items-center justify-between gap-3 border-t px-5 py-4">
-        {hasActiveFilters ? (
+        {onClear ? (
           <button
             type="button"
             onClick={onClear}
@@ -228,7 +252,7 @@ export function MobileFilterSheet({
           onClick={() => dialogRef.current?.close()}
           className={buttonVariants("primary", "md")}
         >
-          Show {resultCount} {resultCount === 1 ? "property" : "properties"}
+          Show {resultLabel}
         </button>
       </div>
     </dialog>

@@ -17,6 +17,7 @@
  * query.
  */
 import { getBySlug } from "@/lib/location-taxonomy";
+import { parseTypeFilter } from "@/lib/property-category";
 
 export const SEARCH_STATUSES = ["available", "under_offer"] as const;
 export type SearchStatus = (typeof SEARCH_STATUSES)[number];
@@ -39,12 +40,15 @@ export interface PropertySearchFilters {
   area?: string;
   priceMin?: number;
   priceMax?: number;
-  /** Free text, data-driven elsewhere (property types aren't a fixed enum
-   *  the codec can validate against — see browseFilters.ts's own comment on
-   *  why a hardcoded type list was abandoned). */
+  /** A property category ("house"), then a type in it ("villa") — the fixed
+   *  tree in property-category.ts, not the free text a listing carries. */
   type?: string;
-  bedrooms?: number;
+  subtype?: string;
+  /** "studio", "1" to "3", or "4" for four and over. Only kept beside a type
+   *  that has bedrooms. */
+  bedrooms?: string;
   status?: SearchStatus;
+  /** Absent means featured listings first. */
   sort?: SearchSort;
   /** Free-text search. */
   q?: string;
@@ -61,6 +65,7 @@ const PARAM_NAMES = {
   priceMin: "price_min",
   priceMax: "price_max",
   type: "type",
+  subtype: "subtype",
   bedrooms: "bedrooms",
   status: "status",
   sort: "sort",
@@ -68,6 +73,9 @@ const PARAM_NAMES = {
   page: "page",
   bbox: "bbox",
 } as const;
+
+/** Every URL parameter this model owns. */
+export const SEARCH_PARAM_NAMES: readonly string[] = Object.values(PARAM_NAMES);
 
 function parsePositiveFinite(raw: string | null): number | undefined {
   if (raw === null) return undefined;
@@ -130,11 +138,14 @@ export function filtersFromSearchParams(params: URLSearchParams): PropertySearch
   const priceMax = parsePositiveFinite(params.get(PARAM_NAMES.priceMax));
   if (priceMax !== undefined) filters.priceMax = priceMax;
 
-  const type = parseText(params.get(PARAM_NAMES.type));
-  if (type) filters.type = type;
-
-  const bedrooms = parsePositiveInt(params.get(PARAM_NAMES.bedrooms));
-  if (bedrooms !== undefined) filters.bedrooms = bedrooms;
+  Object.assign(
+    filters,
+    parseTypeFilter({
+      type: params.get(PARAM_NAMES.type),
+      subtype: params.get(PARAM_NAMES.subtype),
+      bedrooms: params.get(PARAM_NAMES.bedrooms),
+    }),
+  );
 
   const status = parseEnum(params.get(PARAM_NAMES.status), SEARCH_STATUSES);
   if (status) filters.status = status;
@@ -169,7 +180,8 @@ export function filtersToSearchParams(filters: PropertySearchFilters): URLSearch
   if (filters.priceMin !== undefined) params.set(PARAM_NAMES.priceMin, String(filters.priceMin));
   if (filters.priceMax !== undefined) params.set(PARAM_NAMES.priceMax, String(filters.priceMax));
   if (filters.type) params.set(PARAM_NAMES.type, filters.type);
-  if (filters.bedrooms !== undefined) params.set(PARAM_NAMES.bedrooms, String(filters.bedrooms));
+  if (filters.subtype) params.set(PARAM_NAMES.subtype, filters.subtype);
+  if (filters.bedrooms) params.set(PARAM_NAMES.bedrooms, filters.bedrooms);
   if (filters.status) params.set(PARAM_NAMES.status, filters.status);
   if (filters.sort) params.set(PARAM_NAMES.sort, filters.sort);
   if (filters.q) params.set(PARAM_NAMES.q, filters.q);
